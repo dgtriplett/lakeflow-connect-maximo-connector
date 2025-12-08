@@ -1,0 +1,58 @@
+[project]
+name = "maximo-pyspark-connector"
+version = "0.1.0"
+description = "IBM Maximo PySpark Data Source for utility work order management"
+authors = [
+    {name = "Drew Triplett"}
+]
+readme = "README.md"
+requires-python = ">=3.9,<3.13"
+license = {text = "Apache-2.0"}
+keywords = ["pyspark", "maximo", "ibm", "utility", "workorder", "datasource"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    "pyspark>=4.0.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "black>=23.7.0",
+    "ruff>=0.0.285",
+    "mypy>=1.5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/yourusername/maximo-pyspark-connector"
+Documentation = "https://github.com/yourusername/maximo-pyspark-connector"
+Repository = "https://github.com/yourusername/maximo-pyspark-connector"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.black]
+line-length = 100
+target-version = ['py39', 'py310', 'py311', 'py312']
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
