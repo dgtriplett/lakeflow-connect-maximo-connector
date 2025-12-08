@@ -34,9 +34,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourusername/maximo-pyspark-connector"
-Documentation = "https://github.com/yourusername/maximo-pyspark-connector"
-Repository = "https://github.com/yourusername/maximo-pyspark-connector"
+Homepage = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
+Documentation = "https://drew-triplett_data.github.io/lakeflow-connect-maximo"
+Repository = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
 
 [build-system]
 requires = ["setuptools>=68.0"]

@@ -1,10 +1,10 @@
-site_name: IBM Maximo PySpark Connector
+site_name: IBM Maximo PySpark Connector (LakeFlow Connect)
 site_description: IBM Maximo PySpark Data Source for utility work order management
 site_author: Drew Triplett
-site_url: https://yourusername.github.io/maximo-pyspark-connector
+site_url: https://drew-triplett_data.github.io/lakeflow-connect-maximo
 
-repo_name: maximo-pyspark-connector
-repo_url: https://github.com/yourusername/maximo-pyspark-connector
+repo_name: lakeflow-connect-maximo
+repo_url: https://github.com/drew-triplett_data/lakeflow-connect-maximo
 
 theme:
   name: material
@@ -75,7 +75,5 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/yourusername/maximo-pyspark-connector
-    - icon: fontawesome/brands/python
-      link: https://pypi.org/project/maximo-pyspark-connector/
+      link: https://github.com/drew-triplett_data/lakeflow-connect-maximo
 

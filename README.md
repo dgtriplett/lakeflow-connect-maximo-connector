@@ -1,6 +1,5 @@
-[![Tests](https://github.com/yourusername/maximo-pyspark-connector/workflows/Tests/badge.svg)](https://github.com/yourusername/maximo-pyspark-connector/actions)
-[![Documentation](https://github.com/yourusername/maximo-pyspark-connector/workflows/Documentation/badge.svg)](https://yourusername.github.io/maximo-pyspark-connector/)
-[![PyPI version](https://badge.fury.io/py/maximo-pyspark-connector.svg)](https://badge.fury.io/py/maximo-pyspark-connector)
+[![Tests](https://github.com/drew-triplett_data/lakeflow-connect-maximo/workflows/Tests/badge.svg)](https://github.com/drew-triplett_data/lakeflow-connect-maximo/actions)
+[![Documentation](https://github.com/drew-triplett_data/lakeflow-connect-maximo/workflows/Documentation/badge.svg)](https://drew-triplett_data.github.io/lakeflow-connect-maximo/)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
@@ -34,8 +33,8 @@ pip install maximo-pyspark-connector
 Or install from source:
 
 ```bash
-git clone https://github.com/yourusername/maximo-pyspark-connector.git
-cd maximo-pyspark-connector
+git clone https://github.com/drew-triplett_data/lakeflow-connect-maximo.git
+cd lakeflow-connect-maximo
 pip install -e .
 ```
 
@@ -211,8 +210,8 @@ This connector supports:
 ### Setup Development Environment
 
 ```bash
-git clone https://github.com/yourusername/maximo-pyspark-connector.git
-cd maximo-pyspark-connector
+git clone https://github.com/drew-triplett_data/lakeflow-connect-maximo.git
+cd lakeflow-connect-maximo
 pip install -e ".[dev]"
 ```
 
@@ -246,9 +245,9 @@ Apache License 2.0 - see [LICENSE](LICENSE) file for details.
 ## 💬 Support
 
 For issues and questions:
-- 🐛 [Report bugs](https://github.com/yourusername/maximo-pyspark-connector/issues)
-- 💡 [Request features](https://github.com/yourusername/maximo-pyspark-connector/issues)
-- 💬 [Ask questions](https://github.com/yourusername/maximo-pyspark-connector/discussions)
+- 🐛 [Report bugs](https://github.com/drew-triplett_data/lakeflow-connect-maximo/issues)
+- 💡 [Request features](https://github.com/drew-triplett_data/lakeflow-connect-maximo/issues)
+- 💬 [Ask questions](https://github.com/drew-triplett_data/lakeflow-connect-maximo/discussions)
 
 ## 🙏 Acknowledgments
 
