@@ -17,12 +17,11 @@ class TestMaximoDataSource:
 
     def test_name(self):
         """Test that the data source name is correct."""
-        ds = MaximoDataSource(spark=None, options={})
-        assert ds.name() == "maximo"
+        assert MaximoDataSource.name() == "maximo"
 
     def test_schema_returns_string(self):
         """Test that schema returns a string."""
-        ds = MaximoDataSource(spark=None, options={})
+        ds = MaximoDataSource(options={})
         schema = ds.schema()
         assert isinstance(schema, str)
         assert "wonum" in schema
@@ -36,7 +35,7 @@ class TestMaximoDataSource:
             "maximo.username": "testuser",
             "maximo.password": "testpass",
         }
-        ds = MaximoDataSource(spark=None, options=options)
+        ds = MaximoDataSource(options=options)
         
         schema = StructType([
             StructField("wonum", StringType()),
@@ -310,7 +309,8 @@ class TestMaximoDataSourceReader:
         reader = MaximoDataSourceReader(options, schema)
         
         # Mock error response
-        mock_get.side_effect = Exception("Connection error")
+        import requests
+        mock_get.side_effect = requests.exceptions.RequestException("Connection error")
         
         with pytest.raises(RuntimeError, match="Failed to fetch data from Maximo"):
             reader._fetch_page(0)
