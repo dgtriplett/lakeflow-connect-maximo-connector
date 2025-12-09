@@ -1,22 +1,23 @@
 [project]
-name = "maximo-pyspark-connector"
-version = "0.1.0"
-description = "IBM Maximo PySpark Data Source for utility work order management"
+name = "lakeflow-connect-maximo"
+version = "0.2.0"
+description = "IBM Maximo connector for Databricks LakeFlow Connect"
 authors = [
     {name = "Drew Triplett"}
 ]
 readme = "README.md"
 requires-python = ">=3.9,<3.13"
 license = {text = "Apache-2.0"}
-keywords = ["pyspark", "maximo", "ibm", "utility", "workorder", "datasource"]
+keywords = ["databricks", "lakeflow", "maximo", "ibm", "utility", "workorder", "connector", "spark"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
 dependencies = [
@@ -27,7 +28,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=7.4.0",
-    "pytest-cov>=4.1.0",
 ]
 
 docs = [
@@ -38,7 +38,6 @@ docs = [
 
 all = [
     "pytest>=7.4.0",
-    "pytest-cov>=4.1.0",
     "mkdocs>=1.5.0",
     "mkdocs-material>=9.0.0",
     "pymdown-extensions>=10.0",
@@ -48,18 +47,15 @@ all = [
 Homepage = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
 Documentation = "https://drew-triplett_data.github.io/lakeflow-connect-maximo"
 Repository = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
+"LakeFlow Community" = "https://github.com/yyoli-db/lakeflow-community-connectors"
 
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[tool.black]
-line-length = 100
-target-version = ['py39', 'py310', 'py311', 'py312']
-
-[tool.ruff]
-line-length = 100
-target-version = "py39"
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sources*", "libs*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
