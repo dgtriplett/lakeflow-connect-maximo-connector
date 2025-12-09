@@ -1,12 +1,19 @@
 """
 Tests for Maximo LakeFlow Connect Connector.
+
+Tests cover:
+- Connection and schema validation
+- Multiple Maximo modules (Work Orders, Assets, Service Requests, etc.)
+- Dynamic schema discovery
+- Query parameter building
+- Authentication and SSL handling
 """
 
 import pytest
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StructType, StringType, IntegerType, LongType, TimestampType, DoubleType, BooleanType
 from datetime import datetime
-from sources.maximo import MaximoConnector
+from sources.maximo import MaximoConnector, PREDEFINED_SCHEMAS
 
 
 @pytest.fixture(scope="module")
@@ -474,10 +481,202 @@ class TestMaximoConnector:
         
         # Check TABLE_OPTIONS
         assert "objectstructure" in connector.TABLE_OPTIONS
-        assert "worktype" in connector.TABLE_OPTIONS
-        assert "status" in connector.TABLE_OPTIONS
         assert "filter" in connector.TABLE_OPTIONS
         
         # Ensure they don't overlap (good design)
         assert len(connector.CONNECTION_OPTIONS & connector.TABLE_OPTIONS) == 0
+
+
+class TestMultiModuleSupport:
+    """Test suite for multi-module functionality."""
+    
+    def test_predefined_schemas_exist(self):
+        """Test that predefined schemas are available."""
+        assert "MXWODETAIL" in PREDEFINED_SCHEMAS
+        assert "MXASSET" in PREDEFINED_SCHEMAS
+        assert "MXSR" in PREDEFINED_SCHEMAS
+        assert "MXPO" in PREDEFINED_SCHEMAS
+        assert "MXLOCATION" in PREDEFINED_SCHEMAS
+        assert "MXINVENTORY" in PREDEFINED_SCHEMAS
+        assert "MXLABOR" in PREDEFINED_SCHEMAS
+        assert len(PREDEFINED_SCHEMAS) >= 10  # At least 10 modules
+    
+    def test_schema_for_workorders(self, spark):
+        """Test schema retrieval for work orders."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        table_opts = {"objectstructure": "MXWODETAIL", "schema_mode": "predefined"}
+        schema = connector.get_schema(table_opts)
+        
+        assert isinstance(schema, StructType)
+        assert len(schema.fields) == 37
+        field_names = [f.name for f in schema.fields]
+        assert "wonum" in field_names
+        assert "reportdate" in field_names
+    
+    def test_schema_for_assets(self, spark):
+        """Test schema retrieval for assets."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        table_opts = {"objectstructure": "MXASSET", "schema_mode": "predefined"}
+        schema = connector.get_schema(table_opts)
+        
+        assert isinstance(schema, StructType)
+        field_names = [f.name for f in schema.fields]
+        assert "assetnum" in field_names
+        assert "changedate" in field_names
+    
+    def test_schema_for_service_requests(self, spark):
+        """Test schema retrieval for service requests."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        table_opts = {"objectstructure": "MXSR", "schema_mode": "predefined"}
+        schema = connector.get_schema(table_opts)
+        
+        assert isinstance(schema, StructType)
+        field_names = [f.name for f in schema.fields]
+        assert "ticketid" in field_names
+        assert "reportdate" in field_names
+    
+    def test_metadata_for_different_modules(self, spark):
+        """Test that metadata varies by module."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Work Orders
+        wo_metadata = connector.read_table_metadata({"objectstructure": "MXWODETAIL"})
+        assert wo_metadata["primary_keys"] == ["wonum"]
+        assert wo_metadata["cursor_field"] == "reportdate"
+        
+        # Assets
+        asset_metadata = connector.read_table_metadata({"objectstructure": "MXASSET"})
+        assert asset_metadata["primary_keys"] == ["assetnum"]
+        assert asset_metadata["cursor_field"] == "changedate"
+        
+        # Service Requests
+        sr_metadata = connector.read_table_metadata({"objectstructure": "MXSR"})
+        assert sr_metadata["primary_keys"] == ["ticketid"]
+        assert sr_metadata["cursor_field"] == "reportdate"
+        
+        # Purchase Orders
+        po_metadata = connector.read_table_metadata({"objectstructure": "MXPO"})
+        assert po_metadata["primary_keys"] == ["ponum"]
+        assert po_metadata["cursor_field"] == "orderdate"
+    
+    def test_watermark_column_varies_by_module(self, spark):
+        """Test that watermark column is module-specific."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Different modules have different watermark columns
+        assert connector.get_watermark_column({"objectstructure": "MXWODETAIL"}) == "reportdate"
+        assert connector.get_watermark_column({"objectstructure": "MXASSET"}) == "changedate"
+        assert connector.get_watermark_column({"objectstructure": "MXPO"}) == "orderdate"
+        assert connector.get_watermark_column({"objectstructure": "MXPR"}) == "requesteddate"
+    
+    def test_primary_date_field_mapping(self, spark):
+        """Test primary date field mapping for all common modules."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Test various modules
+        assert connector._get_primary_date_field("MXWODETAIL") == "reportdate"
+        assert connector._get_primary_date_field("MXASSET") == "changedate"
+        assert connector._get_primary_date_field("MXSR") == "reportdate"
+        assert connector._get_primary_date_field("MXPO") == "orderdate"
+        assert connector._get_primary_date_field("MXLOCATION") == "changedate"
+        assert connector._get_primary_date_field("MXLABOR") == "changedate"
+        assert connector._get_primary_date_field("MXWOTRACK") == "statusdate"
+        
+        # Unknown module defaults to changedate
+        assert connector._get_primary_date_field("MXCUSTOM") == "changedate"
+    
+    def test_schema_mode_auto(self, spark):
+        """Test auto schema mode selects predefined when available."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Auto mode should use predefined for MXWODETAIL
+        table_opts = {"objectstructure": "MXWODETAIL", "schema_mode": "auto"}
+        schema = connector.get_schema(table_opts)
+        
+        # Should match predefined schema
+        assert schema == PREDEFINED_SCHEMAS["MXWODETAIL"]
+    
+    def test_schema_mode_predefined_error(self, spark):
+        """Test that predefined mode errors for unknown modules."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Predefined mode should error for non-existent schema
+        table_opts = {"objectstructure": "MXNONEXISTENT", "schema_mode": "predefined"}
+        
+        with pytest.raises(ValueError, match="No predefined schema"):
+            connector.get_schema(table_opts)
+    
+    def test_read_batch_requires_objectstructure(self, spark):
+        """Test that read_batch requires objectstructure parameter."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        # Should raise error without objectstructure
+        with pytest.raises(ValueError, match="objectstructure.*required"):
+            connector.read_batch({})
+    
+    def test_connector_metadata_includes_modules(self, spark):
+        """Test that connector metadata includes supported modules."""
+        options = {
+            "url": "https://test.maximo.com",
+            "username": "test",
+            "password": "test",
+        }
+        connector = MaximoConnector(spark=spark, options=options)
+        
+        metadata = connector.get_metadata()
+        
+        assert "supported_modules" in metadata
+        assert "supports_dynamic_schema" in metadata
+        assert metadata["supports_dynamic_schema"] == True
+        assert "MXWODETAIL" in metadata["supported_modules"]
+        assert "MXASSET" in metadata["supported_modules"]
+        assert len(metadata["supported_modules"]) >= 10
 

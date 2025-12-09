@@ -2,7 +2,8 @@
 
 **Source:** IBM Maximo  
 **API Type:** REST/OSLC  
-**Purpose:** Work Order Management for Utility Companies  
+**Purpose:** Universal Data Access for All Maximo Modules  
+**Supported Modules:** Work Orders, Assets, Service Requests, Purchase Orders, Locations, Inventory, Labor, and ALL custom object structures  
 **Version:** Maximo 7.6+  
 **Last Updated:** 2025-12-09
 
@@ -16,9 +17,42 @@
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=api-authentication | 2025-12-09 | High | Authentication methods (Basic Auth, API Key) |
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=oslc-querying-objects | 2025-12-09 | High | OSLC WHERE clause syntax, field selection, ordering |
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=objects-work-order | 2025-12-09 | High | Work order object schema and fields |
+| Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=objects-asset | 2025-12-09 | High | Asset object schema and fields |
+| Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=objects-overview | 2025-12-09 | High | All available object structures |
 | Template | https://github.com/yyoli-db/lakeflow-community-connectors | 2025-12-09 | High | LakeFlow interface requirements and patterns |
 
 ---
+
+## Supported Maximo Modules
+
+This connector supports **ALL** Maximo object structures through three modes:
+
+### 1. Predefined Schemas (11+ modules)
+Pre-configured schemas for common modules with optimized field definitions:
+- **MXWODETAIL** - Work Order Detail (37 fields)
+- **MXWO** - Work Order (37 fields)
+- **MXASSET** - Assets (30 fields)
+- **MXSR** - Service Requests (25 fields)
+- **MXPO** - Purchase Orders (28 fields)
+- **MXLOCATION** - Locations (22 fields)
+- **MXINVENTORY** - Inventory (26 fields)
+- **MXLABOR** - Labor (20 fields)
+- **MXWOTRACK** - Work Order Tracking (15 fields)
+- **MXITEM** - Item Master (24 fields)
+- **MXPR** - Purchase Requisitions (22 fields)
+
+### 2. Dynamic Schema Discovery
+For any object structure not in the predefined list, the connector automatically:
+- Fetches a sample record
+- Infers data types (String, Integer, Long, Double, Boolean, Timestamp)
+- Creates PySpark schema dynamically
+
+### 3. Custom Object Structures
+Works with:
+- Custom object structures created in Maximo
+- Industry-specific modules
+- Integration object structures
+- Any OSLC-enabled Maximo object
 
 ## Authentication
 
@@ -67,7 +101,7 @@ GET {base_url}/{api_path}/{object_structure}
 
 **Default:**
 ```
-GET https://maximo-instance.com/maximo/oslc/os/MXWODETAIL
+GET https://maximo-instance.com/maximo/oslc/os/{OBJECTSTRUCTURE}
 ```
 
 **Components:**
@@ -75,12 +109,35 @@ GET https://maximo-instance.com/maximo/oslc/os/MXWODETAIL
 - `api_path`: API path (default: `maximo/oslc/os`, legacy: `maximo/oslc`)
 - `object_structure`: Object structure name (e.g., `MXWODETAIL`, `MXASSET`, `MXSR`)
 
+**Module-Specific Examples:**
+
+| Module | Object Structure | Endpoint Example |
+|--------|-----------------|------------------|
+| Work Orders | MXWODETAIL | `GET /maximo/oslc/os/MXWODETAIL` |
+| Assets | MXASSET | `GET /maximo/oslc/os/MXASSET` |
+| Service Requests | MXSR | `GET /maximo/oslc/os/MXSR` |
+| Purchase Orders | MXPO | `GET /maximo/oslc/os/MXPO` |
+| Locations | MXLOCATION | `GET /maximo/oslc/os/MXLOCATION` |
+| Inventory | MXINVENTORY | `GET /maximo/oslc/os/MXINVENTORY` |
+| Labor | MXLABOR | `GET /maximo/oslc/os/MXLABOR` |
+| Items | MXITEM | `GET /maximo/oslc/os/MXITEM` |
+| WO Tracking | MXWOTRACK | `GET /maximo/oslc/os/MXWOTRACK` |
+| Requisitions | MXPR | `GET /maximo/oslc/os/MXPR` |
+| Custom | MXCUSTOM | `GET /maximo/oslc/os/MXCUSTOM` |
+
 **Common Object Structures:**
 - `MXWODETAIL` - Work Order Detail (recommended, includes all fields)
 - `MXWO` - Work Order (basic fields)
 - `MXASSET` - Assets
+- `MXLOCATION` - Locations
 - `MXSR` - Service Requests
+- `MXPO` - Purchase Orders
+- `MXINVENTORY` - Inventory
+- `MXLABOR` - Labor
+- `MXITEM` - Item Master
+- `MXPR` - Purchase Requisitions
 - `MXPM` - Preventive Maintenance
+- `MXWOTRACK` - Work Order Status History
 
 ---
 
@@ -180,6 +237,53 @@ while True:
 ```
 
 **Note:** Always check for both `member` and `rdfs:member` keys.
+
+---
+
+## Schemas for Supported Modules
+
+The connector provides pre-defined schemas for 11+ common Maximo modules. Each schema is optimized with appropriate data types for PySpark.
+
+### Schema Summary
+
+| Module | Object Structure | Fields | Primary Key(s) | Cursor Field | Description |
+|--------|-----------------|--------|----------------|--------------|-------------|
+| Work Orders | MXWODETAIL | 37 | wonum | reportdate | Complete work order details |
+| Assets | MXASSET | 30 | assetnum | changedate | Asset master data |
+| Service Requests | MXSR | 25 | ticketid | reportdate | Service request tickets |
+| Purchase Orders | MXPO | 28 | ponum | orderdate | Purchase order data |
+| Locations | MXLOCATION | 22 | location | changedate | Location master data |
+| Inventory | MXINVENTORY | 26 | itemnum, location, siteid | changedate | Inventory balances |
+| Labor | MXLABOR | 20 | laborcode | changedate | Labor master data |
+| WO Tracking | MXWOTRACK | 15 | wonum, statusdate | statusdate | Work order status history |
+| Item Master | MXITEM | 24 | itemnum | changedate | Item master data |
+| Purchase Requisitions | MXPR | 22 | prnum | requesteddate | Purchase requisition data |
+
+**Note:** For detailed field lists of each module, see `sources/maximo/schemas.py`.
+
+### Dynamic Schema Discovery
+
+For object structures not in the predefined list, the connector automatically:
+
+1. **Fetches Sample Record** - Queries 1 record from the API
+2. **Infers Data Types** - Analyzes field values to determine types:
+   - **Timestamp**: ISO 8601 strings (e.g., "2024-01-15T10:30:00Z")
+   - **Integer/Long**: Numeric values (Long for values > 2^31)
+   - **Double**: Floating-point numbers
+   - **Boolean**: true/false, yes/no, 1/0 strings
+   - **String**: Default fallback for all other values
+3. **Creates PySpark Schema** - Builds StructType dynamically
+4. **Caches Schema** - Reuses for subsequent reads
+
+**Usage Example:**
+```python
+# Dynamic schema discovery for custom object structure
+table_options = {
+    "objectstructure": "MXCUSTOM",
+    "schema_mode": "dynamic"
+}
+df = connector.read_batch(table_options)
+```
 
 ---
 
@@ -313,15 +417,15 @@ for wo in records[:5]:
 ```python
 def fetch_all_work_orders(base_url, auth, filters=None):
     """Fetch all work orders with pagination."""
-    all_records = []
-    page_num = 0
-    page_size = 1000
-    
-    while True:
-        params = {
-            "lean": "1",
-            "pageno": str(page_num),
-            "pagesize": str(page_size),
+all_records = []
+page_num = 0
+page_size = 1000
+
+while True:
+    params = {
+        "lean": "1",
+        "pageno": str(page_num),
+        "pagesize": str(page_size),
         }
         
         if filters:
@@ -335,21 +439,21 @@ def fetch_all_work_orders(base_url, auth, filters=None):
             timeout=30
         )
         
-        response.raise_for_status()
-        data = response.json()
-        records = data.get("member", data.get("rdfs:member", []))
-        
-        if not records:
-            break
-        
-        all_records.extend(records)
-        
-        # Check if this was the last page
-        if len(records) < page_size:
-            break
-        
-        page_num += 1
+    response.raise_for_status()
+    data = response.json()
+    records = data.get("member", data.get("rdfs:member", []))
     
+    if not records:
+        break
+    
+    all_records.extend(records)
+    
+        # Check if this was the last page
+    if len(records) < page_size:
+        break
+    
+    page_num += 1
+
     return all_records
 
 # Usage

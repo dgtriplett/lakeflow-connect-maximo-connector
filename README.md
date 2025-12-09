@@ -4,7 +4,7 @@
 [![Apache Spark 4.0+](https://img.shields.io/badge/spark-4.0+-orange.svg)](https://spark.apache.org/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
-A LakeFlow Connect connector for ingesting work order data from IBM Maximo Asset Management into Databricks. Built for utility companies managing outage restoration, preventive maintenance, and field operations.
+A universal LakeFlow Connect connector for ingesting data from **any IBM Maximo module** into Databricks. Supports Work Orders, Assets, Service Requests, Purchase Orders, Locations, Inventory, and more - with dynamic schema discovery for custom modules.
 
 ## 🚀 Quick Start
 
@@ -27,20 +27,37 @@ connector = MaximoConnector(
 # Validate configuration
 connector.validate_options()
 
-# Read work orders
-df = connector.read_batch({"worktype": "OUTAGE", "status": "INPRG"})
-df.show()
+# Read Work Orders
+wo_df = connector.read_batch({
+    "objectstructure": "MXWODETAIL",
+    "status": "INPRG",
+    "startdate": "2024-01-01"
+})
+
+# Read Assets
+asset_df = connector.read_batch({
+    "objectstructure": "MXASSET",
+    "status": "OPERATING"
+})
+
+# Read ANY module (dynamic schema discovery)
+custom_df = connector.read_batch({
+    "objectstructure": "MXCUSTOMMODULE",
+    "schema_mode": "dynamic"
+})
 ```
 
 ## ✨ Features
 
+- **🌐 Universal Module Support** - Works with ALL Maximo modules, not just Work Orders
+- **📚 11+ Predefined Schemas** - MXWODETAIL, MXASSET, MXSR, MXPO, MXLOCATION, MXINVENTORY, MXLABOR, and more
+- **🔍 Dynamic Schema Discovery** - Automatically infers schema for custom object structures
 - **🔌 Universal Compatibility** - Works with Maximo 7.6+ cloud and on-premise
-- **📊 Complete Work Order Schema** - 37 fields covering all operational data
-- **⚡ Incremental Loading** - Watermark-based on `reportdate` for efficient updates
-- **🎯 Advanced Filtering** - Filter by worktype, status, priority, date ranges, and custom OSLC queries
+- **⚡ Incremental Loading** - Module-aware watermark fields for efficient updates
+- **🎯 Advanced Filtering** - Generic OSLC queries work with any module
 - **🔒 Secure Authentication** - Basic auth or API key with SSL certificate support
 - **🏗️ LakeFlow Compliant** - Follows Databricks LakeFlow Connect standards
-- **🧪 Fully Tested** - Comprehensive test suite with 25+ test cases
+- **🧪 Fully Tested** - Comprehensive test suite with 40+ test cases
 
 ## 📋 Prerequisites
 

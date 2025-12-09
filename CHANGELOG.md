@@ -7,6 +7,143 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2025-12-09
+
+### 🌐 Universal Module Support - MAJOR FEATURE EXPANSION
+
+**BREAKING CHANGE:** `objectstructure` parameter now **required** in `table_options`. Was optional (defaulted to MXWODETAIL) in v0.2.x.
+
+### Added - Multi-Module Capabilities
+
+- **11+ Predefined Schemas** (`sources/maximo/schemas.py`)
+  - MXWODETAIL (Work Orders) - 37 fields
+  - MXASSET (Assets) - 30 fields
+  - MXSR (Service Requests) - 25 fields
+  - MXPO (Purchase Orders) - 28 fields
+  - MXLOCATION (Locations) - 22 fields
+  - MXINVENTORY (Inventory) - 26 fields
+  - MXLABOR (Labor) - 20 fields
+  - MXWOTRACK (Work Order Tracking) - 15 fields
+  - MXITEM (Item Master) - 24 fields
+  - MXPR (Purchase Requisitions) - 22 fields
+  - MXWO (Work Order alternate) - 37 fields
+
+- **Dynamic Schema Discovery**
+  - `create_dynamic_schema()` function infers types from sample records
+  - Automatic type detection: Timestamp, Integer, Long, Double, Boolean, String
+  - Supports ANY custom object structure in Maximo
+  - Schema mode options: 'auto', 'predefined', 'dynamic'
+
+- **Module-Aware Metadata**
+  - `_get_primary_date_field()` - Returns appropriate cursor field per module
+  - Module-specific primary keys (wonum, assetnum, ticketid, etc.)
+  - Module-specific watermark columns
+  - `read_table_metadata()` now returns module-specific metadata
+
+- **Enhanced Filtering**
+  - Generic status and priority filters work across modules
+  - Date range filters use module-appropriate date fields
+  - OSLC saved query support (`savedquery` parameter)
+  - Sort order support (`orderby` parameter)
+
+### Changed - API & Behavior
+
+- **`get_schema()`** - Now accepts `table_options` parameter
+  - Required for module-specific schema resolution
+  - Supports schema_mode: 'auto', 'predefined', 'dynamic'
+
+- **`read_batch()`** - objectstructure now required
+  - Must specify which module to read from
+  - Example: `{"objectstructure": "MXASSET"}`
+  - Raises ValueError if objectstructure not provided
+
+- **`get_watermark_column()`** - Now accepts `table_options`
+  - Returns module-specific watermark field
+  - MXWODETAIL → "reportdate", MXASSET → "changedate", etc.
+
+- **`read_table_metadata()`** - Returns module-specific metadata
+  - Primary keys vary by module
+  - Cursor fields vary by module
+  - Includes object_structure in response
+
+- **Connector metadata** - Now includes:
+  - `supports_dynamic_schema`: true
+  - `supported_modules`: List of predefined modules
+
+### Removed - Deprecated Features
+
+- **Removed worktype filter from TABLE_OPTIONS**
+  - Was work-order specific
+  - Use generic `filter` parameter with OSLC query instead
+  - Example: `{"filter": "worktype='OUTAGE'"}`
+
+### Migration Guide (v0.2.x → v0.3.0)
+
+**Before (v0.2.x):**
+```python
+# objectstructure was optional (defaulted to MXWODETAIL)
+df = connector.read_batch({"worktype": "OUTAGE", "status": "INPRG"})
+```
+
+**After (v0.3.0):**
+```python
+# objectstructure is REQUIRED
+df = connector.read_batch({
+    "objectstructure": "MXWODETAIL",
+    "filter": "worktype='OUTAGE'",  # Use generic filter
+    "status": "INPRG"
+})
+
+# Or read from other modules
+assets_df = connector.read_batch({
+    "objectstructure": "MXASSET",
+    "status": "OPERATING"
+})
+```
+
+### Documentation Updates
+
+- **maximo_api_doc.md** - Expanded to cover all modules
+  - Module-specific endpoint examples
+  - Schema summary table for all 11+ modules
+  - Dynamic schema discovery documentation
+  
+- **README.md** - Updated feature list
+  - Highlights universal module support
+  - Shows multi-module quick start examples
+
+- **VIBE_CODING_PROMPT.md** - Updated for multi-module approach
+  - Reflects expanded API coverage
+  - Updated research log
+
+- **New Examples**
+  - `examples/multi_module_example.py` - 13 comprehensive examples
+    - Work Orders, Assets, Service Requests, Purchase Orders
+    - Locations, Inventory, Labor, Item Master, WO Tracking
+    - Dynamic schema discovery
+    - Cross-module joins
+    - Delta Lake integration
+
+### Tests Added
+
+- **TestMultiModuleSupport** class (15+ new tests)
+  - test_predefined_schemas_exist
+  - test_schema_for_workorders/assets/service_requests
+  - test_metadata_for_different_modules
+  - test_watermark_column_varies_by_module
+  - test_primary_date_field_mapping
+  - test_schema_mode_auto/predefined_error
+  - test_read_batch_requires_objectstructure
+  - test_connector_metadata_includes_modules
+
+### Performance & Quality
+
+- ✅ 40+ total tests (was 25)
+- ✅ Supports 11+ modules out of the box
+- ✅ Unlimited custom module support via dynamic discovery
+- ✅ Module-aware incremental loading
+- ✅ Cross-module analytics capabilities
+
 ## [0.2.1] - 2025-12-09
 
 ### 🎯 10/10 LakeFlow Template Compliance

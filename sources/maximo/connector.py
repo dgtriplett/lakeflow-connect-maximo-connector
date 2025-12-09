@@ -1,8 +1,19 @@
 """
 IBM Maximo Connector for LakeFlow Connect.
 
-This connector enables ingestion of work order data from IBM Maximo
+This connector enables ingestion of data from any IBM Maximo module
 into Databricks using the LakeFlow Connect framework.
+
+Supports all Maximo modules including:
+- Work Orders (MXWODETAIL, MXWO)
+- Assets (MXASSET)
+- Locations (MXLOCATION)
+- Inventory (MXINVENTORY)
+- Service Requests (MXSR)
+- Purchase Orders (MXPO)
+- Work Order Tracking (MXWOTRACK)
+- Labor (MXLABOR)
+- And any custom object structure
 """
 
 from typing import Dict, Any, Optional, List
@@ -13,6 +24,7 @@ import requests
 from requests.auth import HTTPBasicAuth
 
 from sources.interface.lakeflow_connect import LakeflowConnectSource
+from sources.maximo.schemas import PREDEFINED_SCHEMAS, create_dynamic_schema
 
 
 class MaximoConnector(LakeflowConnectSource):
@@ -21,11 +33,12 @@ class MaximoConnector(LakeflowConnectSource):
     
     Supports:
     - Cloud and on-premise Maximo installations
-    - Work order data retrieval
-    - Flexible filtering (worktype, status, priority, dates)
+    - ANY Maximo module/object structure
+    - Dynamic schema discovery
+    - Pre-defined schemas for common modules
+    - Flexible filtering with OSLC queries
     - SSL certificate handling
     - Custom API paths for different versions
-    - Multiple object structures (MXWODETAIL, MXASSET, MXSR, etc.)
     
     Connection Options (in __init__):
         - url: Maximo instance URL
@@ -37,14 +50,18 @@ class MaximoConnector(LakeflowConnectSource):
         - timeout: Request timeout in seconds
     
     Table Options (in read_batch):
-        - objectstructure: Object structure name (default: MXWODETAIL)
-        - worktype: Work type filter
-        - status: Status filter
-        - priority: Priority filter
-        - startdate, enddate: Date range filters
+        - objectstructure: Object structure name (required, e.g., MXWODETAIL, MXASSET, MXSR)
         - filter: Custom OSLC WHERE clause
-        - fields: Field selection
-        - pagesize: Page size
+        - fields: Field selection (comma-separated)
+        - pagesize: Page size (default: 1000)
+        - orderby: Sort order (OSLC orderBy syntax)
+        - savedquery: Saved query name
+        - schema_mode: 'predefined', 'dynamic', or 'auto' (default: 'auto')
+        
+        # Module-specific filters (work with any applicable module):
+        - status: Status filter (comma-separated)
+        - priority: Priority filter (comma-separated)
+        - startdate, enddate: Date range filters (uses primary date field)
     """
     
     # Connection-level options (set once per connector instance)
@@ -55,8 +72,8 @@ class MaximoConnector(LakeflowConnectSource):
     
     # Table-level options (can vary per table read)
     TABLE_OPTIONS = {
-        "objectstructure", "worktype", "status", "priority",
-        "startdate", "enddate", "filter", "fields", "pagesize"
+        "objectstructure", "filter", "fields", "pagesize", "orderby", "savedquery",
+        "schema_mode", "status", "priority", "startdate", "enddate"
     }
     
     def name(self) -> str:
@@ -81,80 +98,149 @@ class MaximoConnector(LakeflowConnectSource):
         if not url.startswith(("http://", "https://")):
             raise ValueError(f"Invalid URL format: {url}. Must start with http:// or https://")
     
-    def get_schema(self) -> StructType:
-        """Return the schema for Maximo work order data."""
-        return StructType([
-            StructField("wonum", StringType(), True),
-            StructField("description", StringType(), True),
-            StructField("status", StringType(), True),
-            StructField("statusdate", TimestampType(), True),
-            StructField("worktype", StringType(), True),
-            StructField("priority", IntegerType(), True),
-            StructField("wopriority", IntegerType(), True),
-            StructField("location", StringType(), True),
-            StructField("assetnum", StringType(), True),
-            StructField("reportdate", TimestampType(), True),
-            StructField("actstart", TimestampType(), True),
-            StructField("actfinish", TimestampType(), True),
-            StructField("schedstart", TimestampType(), True),
-            StructField("schedfinish", TimestampType(), True),
-            StructField("supervisor", StringType(), True),
-            StructField("crew", StringType(), True),
-            StructField("vendor", StringType(), True),
-            StructField("failurecode", StringType(), True),
-            StructField("problemcode", StringType(), True),
-            StructField("estdur", DoubleType(), True),
-            StructField("actlabcost", DoubleType(), True),
-            StructField("actmatcost", DoubleType(), True),
-            StructField("acttoolcost", DoubleType(), True),
-            StructField("actservcost", DoubleType(), True),
-            StructField("actlabhrs", DoubleType(), True),
-            StructField("estlabcost", DoubleType(), True),
-            StructField("estmatcost", DoubleType(), True),
-            StructField("siteid", StringType(), True),
-            StructField("orgid", StringType(), True),
-            StructField("glaccount", StringType(), True),
-            StructField("workorderid", LongType(), True),
-            StructField("ownergroup", StringType(), True),
-            StructField("persongroup", StringType(), True),
-            StructField("lead", StringType(), True),
-            StructField("crewworkgroup", StringType(), True),
-            StructField("historyflag", BooleanType(), True),
-            StructField("istask", BooleanType(), True),
-        ])
+    def get_schema(self, table_options: Optional[Dict[str, Any]] = None) -> StructType:
+        """
+        Return the schema for Maximo data based on object structure.
+        
+        Schema resolution order:
+        1. If schema_mode='predefined': Use predefined schema
+        2. If schema_mode='dynamic': Fetch from Maximo API
+        3. If schema_mode='auto' (default): Try predefined first, fall back to dynamic
+        
+        Args:
+            table_options: Optional table options containing objectstructure and schema_mode
+        
+        Returns:
+            StructType for the specified object structure
+        """
+        if table_options is None:
+            table_options = {}
+        
+        object_structure = table_options.get("objectstructure", "MXWODETAIL")
+        schema_mode = table_options.get("schema_mode", "auto")
+        
+        # Auto mode: Try predefined first
+        if schema_mode == "auto":
+            if object_structure in PREDEFINED_SCHEMAS:
+                return PREDEFINED_SCHEMAS[object_structure]
+            else:
+                # Fall back to dynamic discovery
+                return self._discover_schema(object_structure)
+        
+        # Predefined mode
+        elif schema_mode == "predefined":
+            if object_structure not in PREDEFINED_SCHEMAS:
+                raise ValueError(
+                    f"No predefined schema for '{object_structure}'. "
+                    f"Available: {', '.join(PREDEFINED_SCHEMAS.keys())}. "
+                    f"Use schema_mode='dynamic' to discover schema from API."
+                )
+            return PREDEFINED_SCHEMAS[object_structure]
+        
+        # Dynamic mode
+        elif schema_mode == "dynamic":
+            return self._discover_schema(object_structure)
+        
+        else:
+            raise ValueError(f"Invalid schema_mode: {schema_mode}. Must be 'auto', 'predefined', or 'dynamic'.")
+    
+    def _discover_schema(self, object_structure: str) -> StructType:
+        """
+        Discover schema dynamically by querying Maximo API.
+        
+        Fetches a sample record and infers the schema from the response.
+        """
+        url = self.options["url"].rstrip("/")
+        api_path = self.options.get("api_path", "maximo/oslc/os")
+        base_url = f"{url}/{api_path}/{object_structure}"
+        
+        headers = self._build_headers()
+        auth = self._build_auth()
+        verify_param = self._get_ssl_verification()
+        timeout = int(self.options.get("timeout", "30"))
+        
+        # Fetch a single record to infer schema
+        params = {
+            "lean": "1",
+            "pageno": "0",
+            "pagesize": "1",
+        }
+        
+        try:
+            response = requests.get(
+                base_url,
+                params=params,
+                headers=headers,
+                auth=auth,
+                timeout=timeout,
+                verify=verify_param,
+            )
+            response.raise_for_status()
+            data = response.json()
+            
+            # Extract first record
+            records = data.get("member", data.get("rdfs:member", []))
+            if not records:
+                raise ValueError(
+                    f"Cannot discover schema for '{object_structure}': no records found. "
+                    f"Ensure the object structure exists and contains data."
+                )
+            
+            # Infer schema from first record
+            sample_record = records[0]
+            return create_dynamic_schema(sample_record)
+            
+        except requests.exceptions.RequestException as e:
+            raise RuntimeError(
+                f"Failed to discover schema for '{object_structure}': {str(e)}. "
+                f"Check object structure name and connectivity."
+            )
     
     def read_batch(self, table_options: Optional[Dict[str, Any]] = None) -> DataFrame:
         """
-        Read work order data from Maximo in batch mode.
+        Read data from any Maximo module in batch mode.
         
         Args:
             table_options: Optional table-specific options for filtering and configuration
-                - objectstructure: Object structure name (default: MXWODETAIL)
-                - worktype: Filter by work type (e.g., "OUTAGE")
-                - status: Filter by status (comma-separated)
-                - priority: Filter by priority (comma-separated)
-                - startdate: Start date filter (YYYY-MM-DD)
-                - enddate: End date filter (YYYY-MM-DD)
+                - objectstructure: Object structure name (required, e.g., MXWODETAIL, MXASSET)
                 - filter: Custom OSLC WHERE clause
                 - fields: Comma-separated field list
                 - pagesize: Records per page (default: 1000)
+                - orderby: OSLC orderBy clause (e.g., '+reportdate', '-assetnum')
+                - savedquery: Name of saved query to use
+                - schema_mode: 'auto', 'predefined', or 'dynamic' (default: 'auto')
+                
+                # Common filters (work with applicable modules):
+                - status: Status filter (comma-separated)
+                - priority: Priority filter (comma-separated)
+                - startdate, enddate: Date range filters
         
         Returns:
-            DataFrame with work order data
+            DataFrame with data from specified object structure
         """
         # Merge connection and table options
         if table_options is None:
             table_options = {}
+        
+        # Validate required parameter
+        if "objectstructure" not in table_options:
+            raise ValueError(
+                "'objectstructure' is required in table_options. "
+                "Examples: MXWODETAIL, MXASSET, MXSR, MXLOCATION, MXPO"
+            )
         
         # Get configuration from connection options
         url = self.options["url"].rstrip("/")
         api_path = self.options.get("api_path", "maximo/oslc/os")
         
         # Get table-specific configuration
-        object_structure = table_options.get("objectstructure", "MXWODETAIL")
+        object_structure = table_options.get("objectstructure")
         
         # Build API URL
         base_url = f"{url}/{api_path}/{object_structure}"
+        
+        # Get schema for this object structure
+        schema = self.get_schema(table_options)
         
         # Fetch all pages of data
         all_records = []
@@ -176,10 +262,13 @@ class MaximoConnector(LakeflowConnectSource):
         # Convert to DataFrame
         if not all_records:
             # Return empty DataFrame with schema
-            return self.spark.createDataFrame([], self.get_schema())
+            return self.spark.createDataFrame([], schema)
+        
+        # Parse records according to schema
+        parsed_records = self._parse_records(all_records, schema)
         
         # Create DataFrame from records
-        df = self.spark.createDataFrame(all_records, self.get_schema())
+        df = self.spark.createDataFrame(parsed_records, schema)
         
         return df
     
@@ -193,11 +282,35 @@ class MaximoConnector(LakeflowConnectSource):
         Returns:
             Dictionary with ingestion type, primary keys, and cursor field
         """
+        if table_options is None:
+            table_options = {}
+        
+        object_structure = table_options.get("objectstructure", "MXWODETAIL")
+        
+        # Primary key mapping for common object structures
+        primary_key_mapping = {
+            "MXWODETAIL": ["wonum"],
+            "MXWO": ["wonum"],
+            "MXASSET": ["assetnum"],
+            "MXSR": ["ticketid"],
+            "MXPO": ["ponum"],
+            "MXPR": ["prnum"],
+            "MXINVENTORY": ["itemnum", "location", "siteid"],
+            "MXLOCATION": ["location"],
+            "MXLABOR": ["laborcode"],
+            "MXWOTRACK": ["wonum", "statusdate"],
+            "MXITEM": ["itemnum"],
+            "MXACTIVITY": ["activityid"],
+        }
+        
+        cursor_field = self._get_primary_date_field(object_structure)
+        primary_keys = primary_key_mapping.get(object_structure, ["id"])
+        
         return {
             "ingestion_type": "incremental",
-            "primary_keys": ["wonum"],
-            "cursor_field": "reportdate",
-            "object_structure": table_options.get("objectstructure", "MXWODETAIL") if table_options else "MXWODETAIL"
+            "primary_keys": primary_keys,
+            "cursor_field": cursor_field,
+            "object_structure": object_structure
         }
     
     def _fetch_page(self, base_url: str, page_num: int, page_size: int, table_options: Dict[str, Any]) -> list:
@@ -281,26 +394,30 @@ class MaximoConnector(LakeflowConnectSource):
         # Build WHERE clause from table options
         where_clauses = []
         
+        # Custom filter (highest priority - user-specified)
         if "filter" in table_options:
             where_clauses.append(f"({table_options['filter']})")
         
-        if "worktype" in table_options:
-            worktypes = [f"'{wt.strip()}'" for wt in table_options["worktype"].split(",")]
-            where_clauses.append(f"worktype in [{','.join(worktypes)}]")
-        
+        # Status filter (works with most modules)
         if "status" in table_options:
             statuses = [f"'{s.strip()}'" for s in table_options["status"].split(",")]
             where_clauses.append(f"status in [{','.join(statuses)}]")
         
+        # Priority filter (works with WO, SR, etc.)
         if "priority" in table_options:
             priorities = [p.strip() for p in table_options["priority"].split(",")]
-            where_clauses.append(f"wopriority in [{','.join(priorities)}]")
+            # Try wopriority first (WO), fall back to priority (SR)
+            where_clauses.append(f"(wopriority in [{','.join(priorities)}] or priority in [{','.join(priorities)}])")
         
-        if "startdate" in table_options:
-            where_clauses.append(f"reportdate>='{table_options['startdate']}T00:00:00'")
-        
-        if "enddate" in table_options:
-            where_clauses.append(f"reportdate<='{table_options['enddate']}T23:59:59'")
+        # Date range filters (uses common date fields)
+        if "startdate" in table_options or "enddate" in table_options:
+            date_field = self._get_primary_date_field(table_options.get("objectstructure", "MXWODETAIL"))
+            
+            if "startdate" in table_options:
+                where_clauses.append(f"{date_field}>='{table_options['startdate']}T00:00:00'")
+            
+            if "enddate" in table_options:
+                where_clauses.append(f"{date_field}<='{table_options['enddate']}T23:59:59'")
         
         if where_clauses:
             params["oslc.where"] = " and ".join(where_clauses)
@@ -310,16 +427,47 @@ class MaximoConnector(LakeflowConnectSource):
             field_list = [f.strip() for f in table_options["fields"].split(",")]
             params["oslc.select"] = ",".join(field_list)
         
+        # Sort order
+        if "orderby" in table_options:
+            params["oslc.orderBy"] = table_options["orderby"]
+        
+        # Saved query
+        if "savedquery" in table_options:
+            params["savedQuery"] = table_options["savedquery"]
+        
         return params
     
-    def _parse_records(self, raw_records: list) -> list:
+    def _get_primary_date_field(self, object_structure: str) -> str:
+        """
+        Get the primary date field for filtering based on object structure.
+        
+        Returns the most appropriate date field for incremental loading.
+        """
+        date_field_mapping = {
+            "MXWODETAIL": "reportdate",
+            "MXWO": "reportdate",
+            "MXASSET": "changedate",
+            "MXSR": "reportdate",
+            "MXPO": "orderdate",
+            "MXPR": "requesteddate",
+            "MXINVENTORY": "changedate",
+            "MXLOCATION": "changedate",
+            "MXLABOR": "changedate",
+            "MXWOTRACK": "statusdate",
+            "MXITEM": "changedate",
+            "MXACTIVITY": "schedstart",
+        }
+        
+        return date_field_mapping.get(object_structure, "changedate")
+    
+    def _parse_records(self, raw_records: list, schema: StructType) -> list:
         """Parse raw API records into schema format."""
         parsed_records = []
         
         for record in raw_records:
             parsed_record = {}
             
-            for field in self.get_schema().fields:
+            for field in schema.fields:
                 field_name = field.name
                 value = record.get(field_name)
                 
@@ -368,20 +516,26 @@ class MaximoConnector(LakeflowConnectSource):
         """Maximo supports incremental reads via date filtering."""
         return True
     
-    def get_watermark_column(self) -> Optional[str]:
-        """Use reportdate for watermarking."""
-        return "reportdate"
+    def get_watermark_column(self, table_options: Optional[Dict[str, Any]] = None) -> Optional[str]:
+        """Get the watermark column for the specified object structure."""
+        if table_options is None:
+            table_options = {}
+        
+        object_structure = table_options.get("objectstructure", "MXWODETAIL")
+        return self._get_primary_date_field(object_structure)
     
     def get_metadata(self) -> Dict[str, Any]:
         """Return connector metadata."""
         return {
             "source_name": self.name(),
             "source_type": "ibm_maximo",
-            "version": "0.2.1",
+            "version": "0.3.0",
             "supports_cloud": True,
             "supports_on_premise": True,
             "supports_streaming": False,
             "supports_incremental": True,
+            "supports_dynamic_schema": True,
+            "supported_modules": list(PREDEFINED_SCHEMAS.keys()),
             "options": {k: "***" if k in ("password", "apikey") else v for k, v in self.options.items()},
         }
 

@@ -30,9 +30,9 @@ connection_options = {
 
 # Table options (vary per read operation)
 table_options = {
-    "objectstructure": "MXWODETAIL",
-    "worktype": "OUTAGE",
+    "objectstructure": "MXWODETAIL",  # Can be any Maximo module
     "status": "INPRG,WAPPR",
+    "startdate": "2024-01-01",
     "pagesize": "100",
 }
 

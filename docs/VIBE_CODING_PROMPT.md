@@ -1,13 +1,13 @@
 # IBM Maximo Connector - Vibe Coding Prompt
 
-This prompt guides you through building a LakeFlow Connect connector for **IBM Maximo** to ingest work order data for utility companies.
+This prompt guides you through building a LakeFlow Connect connector for **IBM Maximo** to ingest data from **any Maximo module** (Work Orders, Assets, Service Requests, Purchase Orders, Locations, Inventory, Labor, and more).
 
 ---
 
 ## Step 1: Understanding & Document the IBM Maximo API
 
 ### Goal
-Create comprehensive API documentation for IBM Maximo's REST/OSLC API focused on work order ingestion.
+Create comprehensive API documentation for IBM Maximo's REST/OSLC API supporting ALL object structures with dynamic schema discovery.
 
 ### Research Steps Completed
 
@@ -18,6 +18,7 @@ Create comprehensive API documentation for IBM Maximo's REST/OSLC API focused on
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=apis-maximo-rest-api | 2025-12-09 | High | REST API endpoints, OSLC query syntax |
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=api-authentication | 2025-12-09 | High | Authentication methods (Basic, API Key) |
 | Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=oslc-querying-objects | 2025-12-09 | High | OSLC WHERE syntax, pagination |
+| Official Docs | https://www.ibm.com/docs/en/mam/7.6.1?topic=objects-overview | 2025-12-09 | High | Multiple object structures supported |
 | Template | https://github.com/allisonwang-db/pyspark-data-sources | 2025-12-09 | High | DataSource API patterns |
 | LakeFlow Template | https://github.com/yyoli-db/lakeflow-community-connectors | 2025-12-09 | High | LakeFlow interface requirements |
 
@@ -48,6 +49,18 @@ Create: `sources/maximo/maximo_api_doc.md`
 ```
 
 #### Base Endpoint
+
+**Pattern:**
+```
+GET {base_url}/{api_path}/{object_structure}
+```
+
+**Examples:**
+- Work Orders: `GET https://maximo.com/maximo/oslc/os/MXWODETAIL`
+- Assets: `GET https://maximo.com/maximo/oslc/os/MXASSET`
+- Service Requests: `GET https://maximo.com/maximo/oslc/os/MXSR`
+- Purchase Orders: `GET https://maximo.com/maximo/oslc/os/MXPO`
+- Any module: `GET https://maximo.com/maximo/oslc/os/{OBJECTSTRUCTURE}`
 ```
 GET {base_url}/maximo/oslc/os/{object_structure}
 ```
