@@ -196,6 +196,37 @@ df = spark.read.format("maximo") \
     .load()
 ```
 
+## On-Premise Configuration Example
+
+For on-premise Maximo installations with self-signed certificates:
+
+```python
+# Development/Testing (self-signed cert, disable verification)
+df = spark.read.format("maximo") \
+    .option("maximo.url", "https://on-prem-maximo.company.com") \
+    .option("maximo.username", "admin") \
+    .option("maximo.password", "password") \
+    .option("maximo.verify_ssl", "false") \
+    .load()
+
+# Production (with custom CA certificate)
+df = spark.read.format("maximo") \
+    .option("maximo.url", "https://on-prem-maximo.company.com") \
+    .option("maximo.username", "admin") \
+    .option("maximo.password", "password") \
+    .option("maximo.ssl_cert", "/etc/ssl/certs/company-ca.crt") \
+    .load()
+
+# Older Maximo version with custom API path
+df = spark.read.format("maximo") \
+    .option("maximo.url", "https://legacy-maximo.company.com") \
+    .option("maximo.username", "admin") \
+    .option("maximo.password", "password") \
+    .option("maximo.api_path", "maximo/oslc") \
+    .option("maximo.verify_ssl", "false") \
+    .load()
+```
+
 ## Schema Fields
 
 The default schema includes the following fields:

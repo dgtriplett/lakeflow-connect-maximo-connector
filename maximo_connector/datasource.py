@@ -135,8 +135,17 @@ class MaximoDataSourceReader(DataSourceReader):
         self.page_size = int(options.get("maximo.pagesize", "1000"))
         self.timeout = int(options.get("maximo.timeout", "30"))
         
+        # SSL verification (important for on-premise with self-signed certs)
+        self.verify_ssl = options.get("maximo.verify_ssl", "true").lower() in ("true", "1", "yes")
+        
+        # Custom SSL certificate path (for on-premise with custom CA)
+        self.ssl_cert = options.get("maximo.ssl_cert")
+        
+        # API path (allow customization for different Maximo versions)
+        self.api_path = options.get("maximo.api_path", "maximo/oslc/os")
+        
         # Build the base URL
-        self.base_api_url = f"{self.maximo_url}/maximo/oslc/os/{self.object_structure}"
+        self.base_api_url = f"{self.maximo_url}/{self.api_path}/{self.object_structure}"
 
     def _build_auth(self) -> Optional[HTTPBasicAuth]:
         """Build authentication for requests."""
@@ -221,13 +230,20 @@ class MaximoDataSourceReader(DataSourceReader):
         auth = self._build_auth()
         
         try:
+            # Prepare verify parameter for SSL
+            verify_param = True
+            if not self.verify_ssl:
+                verify_param = False
+            elif self.ssl_cert:
+                verify_param = self.ssl_cert
+            
             response = requests.get(
                 self.base_api_url,
                 params=params,
                 headers=headers,
                 auth=auth,
                 timeout=self.timeout,
-                verify=True,
+                verify=verify_param,
             )
             response.raise_for_status()
             

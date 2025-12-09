@@ -23,6 +23,7 @@ A custom PySpark data source for reading work order data from IBM Maximo, design
 - Apache Spark 4.0+ or Databricks Runtime 15.4 LTS+
 - Python 3.9-3.12
 - IBM Maximo 7.6+ with REST API enabled
+- **Works with both Cloud and On-Premise Maximo installations**
 
 ## 🚀 Installation
 
@@ -95,6 +96,28 @@ df = spark.read.format("maximo") \
 df.select("wonum", "description", "status", "priority").show()
 ```
 
+### On-Premise Maximo
+
+For on-premise installations with self-signed certificates:
+
+```python
+# Development/Testing (disable SSL verification)
+df = spark.read.format("maximo") \
+    .option("maximo.url", "https://on-prem-maximo.company.com") \
+    .option("maximo.username", "your_username") \
+    .option("maximo.password", "your_password") \
+    .option("maximo.verify_ssl", "false") \
+    .load()
+
+# Production (with custom CA certificate)
+df = spark.read.format("maximo") \
+    .option("maximo.url", "https://on-prem-maximo.company.com") \
+    .option("maximo.username", "your_username") \
+    .option("maximo.password", "your_password") \
+    .option("maximo.ssl_cert", "/path/to/ca-bundle.crt") \
+    .load()
+```
+
 ## 📊 Configuration Options
 
 | Option | Description | Required | Default |
@@ -113,6 +136,9 @@ df.select("wonum", "description", "status", "priority").show()
 | `maximo.enddate` | End date filter (YYYY-MM-DD) | No | - |
 | `maximo.pagesize` | API page size | No | `1000` |
 | `maximo.timeout` | Request timeout (seconds) | No | `30` |
+| `maximo.verify_ssl` | Verify SSL certificates (for on-premise) | No | `true` |
+| `maximo.ssl_cert` | Path to CA certificate (for on-premise) | No | - |
+| `maximo.api_path` | Custom API path (for legacy versions) | No | `maximo/oslc/os` |
 
 *Either username/password or apikey is required
 
