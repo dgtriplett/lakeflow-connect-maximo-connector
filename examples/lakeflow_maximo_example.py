@@ -19,11 +19,17 @@ print("=" * 80)
 print("LAKEFLOW CONNECT - MAXIMO CONNECTOR EXAMPLE")
 print("=" * 80)
 
-# Configuration options
-options = {
+# Connection options (set once per connector instance)
+connection_options = {
     "url": os.getenv("MAXIMO_URL", "https://your-maximo-instance.com"),
     "username": os.getenv("MAXIMO_USERNAME", "your_username"),
     "password": os.getenv("MAXIMO_PASSWORD", "your_password"),
+    "verify_ssl": os.getenv("MAXIMO_VERIFY_SSL", "true"),
+    "timeout": "30",
+}
+
+# Table options (vary per read operation)
+table_options = {
     "objectstructure": "MXWODETAIL",
     "worktype": "OUTAGE",
     "status": "INPRG,WAPPR",
@@ -31,18 +37,23 @@ options = {
 }
 
 print("\n1. Initializing Maximo Connector...")
+print("   Connection options (connection-level):")
+print(f"   - URL: {connection_options['url']}")
+print(f"   - User: {connection_options['username']}")
+print(f"   - SSL Verification: {connection_options['verify_ssl']}")
+
 try:
-    connector = MaximoConnector(spark=spark, options=options)
+    connector = MaximoConnector(spark=spark, options=connection_options)
     print(f"   ✅ Connector initialized: {connector.name()}")
 except Exception as e:
     print(f"   ❌ Failed to initialize: {e}")
     spark.stop()
     exit(1)
 
-print("\n2. Validating options...")
+print("\n2. Validating connection options...")
 try:
     connector.validate_options()
-    print("   ✅ Options validated successfully")
+    print("   ✅ Connection options validated successfully")
 except ValueError as e:
     print(f"   ❌ Validation failed: {e}")
     spark.stop()
@@ -53,9 +64,22 @@ schema = connector.get_schema()
 print(f"   ✅ Schema has {len(schema.fields)} fields")
 print(f"   Fields: {', '.join([f.name for f in schema.fields[:10]])}...")
 
-print("\n4. Reading batch data...")
+print("\n4. Getting table metadata...")
+table_metadata = connector.read_table_metadata(table_options)
+print(f"   ✅ Ingestion Type: {table_metadata['ingestion_type']}")
+print(f"   ✅ Primary Keys: {table_metadata['primary_keys']}")
+print(f"   ✅ Cursor Field: {table_metadata['cursor_field']}")
+print(f"   ✅ Object Structure: {table_metadata['object_structure']}")
+
+print("\n5. Reading batch data with table options...")
+print("   Table options (table-level filters):")
+print(f"   - Object Structure: {table_options['objectstructure']}")
+print(f"   - Work Type: {table_options['worktype']}")
+print(f"   - Status: {table_options['status']}")
+print(f"   - Page Size: {table_options['pagesize']}")
+
 try:
-    df = connector.read_batch()
+    df = connector.read_batch(table_options)
     print(f"   ✅ Successfully read {df.count()} records")
     
     print("\n5. Sample data:")
@@ -74,12 +98,24 @@ metadata = connector.get_metadata()
 for key, value in metadata.items():
     print(f"   {key}: {value}")
 
-print("\n8. Checking incremental support...")
-if connector.supports_incremental():
-    print(f"   ✅ Incremental reads supported")
-    print(f"   Watermark column: {connector.get_watermark_column()}")
-else:
-    print("   ℹ️  Incremental reads not supported")
+print("\n8. Reading different tables with same connection...")
+print("   Example: Read PM work orders instead of OUTAGE")
+
+pm_table_options = {
+    "objectstructure": "MXWODETAIL",
+    "worktype": "PM",
+    "status": "COMP",
+    "startdate": "2024-01-01",
+    "pagesize": "50",
+}
+
+try:
+    pm_metadata = connector.read_table_metadata(pm_table_options)
+    print(f"   ✅ PM Work Orders - Ingestion Type: {pm_metadata['ingestion_type']}")
+    # pm_df = connector.read_batch(pm_table_options)
+    print("   ℹ️  (Read commented out for example)")
+except Exception as e:
+    print(f"   ℹ️  Skipped: {e}")
 
 print("\n9. Saving to Delta Lake (if data was retrieved)...")
 try:

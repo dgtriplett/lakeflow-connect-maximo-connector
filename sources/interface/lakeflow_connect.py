@@ -61,23 +61,45 @@ class LakeflowConnectSource(ABC):
         pass
     
     @abstractmethod
-    def read_batch(self) -> DataFrame:
+    def read_batch(self, table_options: Optional[Dict[str, Any]] = None) -> DataFrame:
         """
         Read data in batch mode.
+        
+        Args:
+            table_options: Optional table-specific options (filters, etc.)
         
         Returns:
             DataFrame containing the source data
         """
         pass
     
-    def read_stream(self) -> Optional[DataFrame]:
+    def read_stream(self, table_options: Optional[Dict[str, Any]] = None) -> Optional[DataFrame]:
         """
         Read data in streaming mode (optional).
+        
+        Args:
+            table_options: Optional table-specific options
         
         Returns:
             Streaming DataFrame or None if streaming is not supported
         """
         return None
+    
+    def read_table_metadata(self, table_options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Return metadata about the table/data being read.
+        
+        Args:
+            table_options: Optional table-specific options
+        
+        Returns:
+            Dictionary with ingestion_type, primary_keys, cursor_field
+        """
+        return {
+            "ingestion_type": "full",
+            "primary_keys": [],
+            "cursor_field": None
+        }
     
     def get_metadata(self) -> Dict[str, Any]:
         """

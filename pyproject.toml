@@ -1,6 +1,6 @@
 [project]
 name = "lakeflow-connect-maximo"
-version = "0.2.0"
+version = "0.2.1"
 description = "IBM Maximo connector for Databricks LakeFlow Connect"
 authors = [
     {name = "Drew Triplett"}

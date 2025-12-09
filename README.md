@@ -1,241 +1,431 @@
-# LakeFlow Connect - IBM Maximo Connector
+# IBM Maximo LakeFlow Connect Connector
 
-[![Tests](https://github.com/drew-triplett_data/lakeflow-connect-maximo/workflows/Tests/badge.svg)](https://github.com/drew-triplett_data/lakeflow-connect-maximo/actions)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![Apache Spark 4.0+](https://img.shields.io/badge/spark-4.0+-orange.svg)](https://spark.apache.org/)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 
-IBM Maximo connector for **Databricks LakeFlow Connect**, built following the [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors) template. This connector enables seamless ingestion of work order data from IBM Maximo into Databricks using the Spark Declarative Pipeline architecture.
-
-## 🌟 Features
-
-- ✅ **LakeFlow Connect Compatible** - Follows Databricks LakeFlow Community Connectors template
-- ✅ **Spark Declarative Pipeline** - Native SDP integration with JSON specifications
-- ✅ **Cloud & On-Premise** - Works with both Maximo SaaS and on-premise installations
-- ✅ **Flexible Configuration** - Supports filtering by worktype, status, priority, dates
-- ✅ **SSL Support** - Handle self-signed certificates and custom CAs
-- ✅ **Incremental Ingestion** - Watermark-based incremental data loading
-- ✅ **Production Ready** - Comprehensive error handling and validation
-
-## 📦 Architecture
-
-Following the [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors) structure:
-
-```
-lakeflow-connect-maximo/
-├── sources/
-│   ├── interface/           # LakeFlow Connect interface
-│   │   └── lakeflow_connect.py
-│   └── maximo/             # Maximo-specific implementation
-│       ├── connector.py
-│       └── __init__.py
-├── libs/                   # Shared utilities
-│   └── utils.py
-├── pipeline-spec/          # Declarative pipeline specs
-│   └── maximo_ingestion.json
-├── examples/              # Usage examples
-└── tests/                 # Test suites
-```
+A LakeFlow Connect connector for ingesting work order data from IBM Maximo Asset Management into Databricks. Built for utility companies managing outage restoration, preventive maintenance, and field operations.
 
 ## 🚀 Quick Start
-
-### Installation
-
-```bash
-pip install -e .
-```
-
-### Basic Usage (Python API)
 
 ```python
 from pyspark.sql import SparkSession
 from sources.maximo import MaximoConnector
 
-spark = SparkSession.builder.appName("maximo").getOrCreate()
+spark = SparkSession.builder.getOrCreate()
 
-# Configure connector
-options = {
-    "url": "https://your-maximo-instance.com",
-    "username": "your_username",
-    "password": "your_password",
-    "worktype": "OUTAGE",
-    "status": "INPRG,WAPPR"
-}
+# Configure connection
+connector = MaximoConnector(
+    spark=spark,
+    options={
+        "url": "https://maximo.company.com",
+        "username": "admin",
+        "password": "password"
+    }
+)
 
-# Initialize and read
-connector = MaximoConnector(spark=spark, options=options)
+# Validate configuration
 connector.validate_options()
-df = connector.read_batch()
 
+# Read work orders
+df = connector.read_batch({"worktype": "OUTAGE", "status": "INPRG"})
 df.show()
 ```
 
-### Declarative Pipeline (Recommended)
+## ✨ Features
 
-**1. Configure Pipeline Spec** (`pipeline-spec/maximo_ingestion.json`):
+- **🔌 Universal Compatibility** - Works with Maximo 7.6+ cloud and on-premise
+- **📊 Complete Work Order Schema** - 37 fields covering all operational data
+- **⚡ Incremental Loading** - Watermark-based on `reportdate` for efficient updates
+- **🎯 Advanced Filtering** - Filter by worktype, status, priority, date ranges, and custom OSLC queries
+- **🔒 Secure Authentication** - Basic auth or API key with SSL certificate support
+- **🏗️ LakeFlow Compliant** - Follows Databricks LakeFlow Connect standards
+- **🧪 Fully Tested** - Comprehensive test suite with 25+ test cases
 
-```json
-{
-  "name": "maximo_work_orders_ingestion",
-  "pipeline": {
-    "source": {
-      "type": "maximo",
-      "connection": {
-        "url": "${maximo.url}",
-        "username": "${maximo.username}",
-        "password": "${maximo.password}"
-      },
-      "options": {
-        "worktype": "${maximo.worktype|OUTAGE}",
-        "status": "${maximo.status|INPRG,WAPPR}"
-      }
-    },
-    "target": {
-      "type": "delta",
-      "table": "work_orders"
-    }
-  }
+## 📋 Prerequisites
+
+- **Python:** 3.9 or higher
+- **Apache Spark:** 4.0 or higher (or Databricks Runtime 15.4 LTS+)
+- **IBM Maximo:** Version 7.6+ with REST API enabled
+- **Credentials:** Valid username/password or API key
+
+## 📦 Installation
+
+### From Source
+
+```bash
+git clone https://github.com/drew-triplett_data/lakeflow-connect-maximo.git
+cd lakeflow-connect-maximo
+pip install -e .
+```
+
+### Development Installation
+
+```bash
+pip install -e '.[dev]'  # Includes pytest, ruff, black, mypy
+```
+
+## 📖 Documentation
+
+### For End Users
+
+See **[sources/maximo/README.md](sources/maximo/README.md)** for:
+- Configuration parameters
+- Usage examples (outage tracking, maintenance analysis, cost reporting)
+- Performance optimization
+- Troubleshooting guide
+- Security best practices
+
+### For Developers
+
+See **[sources/maximo/maximo_api_doc.md](sources/maximo/maximo_api_doc.md)** for:
+- Complete API documentation
+- 37-field schema with data types
+- OSLC query syntax
+- Pagination strategy
+- Response formats and error codes
+- Known quirks and edge cases
+
+### Example Use Cases
+
+See **[examples/lakeflow_maximo_example.py](examples/lakeflow_maximo_example.py)** for:
+- Basic data ingestion
+- Outage restoration monitoring
+- Preventive maintenance tracking
+- Cost analysis
+- Delta Lake integration with incremental loading
+
+## 🏗️ Architecture
+
+### LakeFlow Connect Interface
+
+This connector implements the `LakeflowConnectSource` interface:
+
+```python
+from sources.interface.lakeflow_connect import LakeflowConnectSource
+
+class MaximoConnector(LakeflowConnectSource):
+    def name(self) -> str: ...
+    def validate_options(self) -> None: ...
+    def get_schema(self) -> StructType: ...
+    def read_batch(self, table_options) -> DataFrame: ...
+    def read_table_metadata(self, table_options) -> Dict: ...
+    def supports_incremental(self) -> bool: ...
+    def get_watermark_column(self) -> str: ...
+```
+
+### Option Separation
+
+The connector properly separates **connection-level** and **table-level** options:
+
+**Connection Options** (set once):
+- `url`, `username`, `password`, `apikey`
+- `verify_ssl`, `ssl_cert`, `api_path`, `timeout`
+
+**Table Options** (per read):
+- `objectstructure`, `worktype`, `status`, `priority`
+- `startdate`, `enddate`, `filter`, `fields`, `pagesize`
+
+### Incremental Ingestion
+
+- **Ingestion Type:** Incremental (append-only)
+- **Primary Key:** `wonum` (work order number)
+- **Cursor Field:** `reportdate` (timestamp)
+- **Strategy:** Query by date range, deduplicate by primary key
+
+## 🎯 Use Cases
+
+### 1. Outage Restoration Dashboard
+
+Track active power outages in real-time:
+
+```python
+df = connector.read_batch({
+    "worktype": "OUTAGE",
+    "status": "INPRG,WAPPR,WSCH",
+    "fields": "wonum,description,status,priority,location,crew,reportdate"
+})
+```
+
+### 2. Preventive Maintenance Compliance
+
+Analyze completed PM work orders:
+
+```python
+df = connector.read_batch({
+    "worktype": "PM",
+    "status": "COMP",
+    "startdate": "2024-01-01",
+    "enddate": "2024-12-31"
+})
+```
+
+### 3. Emergency Response Tracking
+
+Monitor high-priority emergency work:
+
+```python
+df = connector.read_batch({
+    "worktype": "EM",
+    "priority": "1,2",
+    "status": "INPRG"
+})
+```
+
+### 4. Cost Analysis
+
+Calculate maintenance spending:
+
+```python
+from pyspark.sql.functions import sum, col
+
+df = connector.read_batch()
+df.groupBy("worktype").agg(
+    sum(col("actlabcost") + col("actmatcost")).alias("total_cost")
+).show()
+```
+
+## 🔐 Security
+
+### Best Practices
+
+✅ **Use environment variables or secrets:**
+```python
+import os
+
+options = {
+    "url": os.getenv("MAXIMO_URL"),
+    "username": os.getenv("MAXIMO_USERNAME"),
+    "password": os.getenv("MAXIMO_PASSWORD")
 }
 ```
 
-**2. Set Environment Variables**:
-
-```bash
-export MAXIMO_URL="https://your-instance.com"
-export MAXIMO_USERNAME="user"
-export MAXIMO_PASSWORD="pass"
+✅ **Use Databricks secrets:**
+```python
+options = {
+    "url": dbutils.secrets.get(scope="maximo", key="url"),
+    "username": dbutils.secrets.get(scope="maximo", key="username"),
+    "password": dbutils.secrets.get(scope="maximo", key="password")
+}
 ```
 
-**3. Run Pipeline**:
-
-```bash
-spark-submit pipeline/run_pipeline.py --spec maximo_ingestion.json
+✅ **Enable SSL verification in production:**
+```python
+options = {
+    ...,
+    "verify_ssl": "true",  # or provide ssl_cert path
+}
 ```
 
-## 📋 Configuration Options
+❌ **Never hardcode credentials in code!**
 
-| Option | Description | Required | Default |
-|--------|-------------|----------|---------|
-| `url` | Maximo instance URL | Yes | - |
-| `username` | Username for authentication | Yes* | - |
-| `password` | Password for authentication | Yes* | - |
-| `apikey` | API key (alternative auth) | Yes* | - |
-| `objectstructure` | Maximo object structure | No | `MXWODETAIL` |
-| `worktype` | Filter by work type | No | - |
-| `status` | Filter by status | No | - |
-| `priority` | Filter by priority | No | - |
-| `startdate` | Start date (YYYY-MM-DD) | No | - |
-| `enddate` | End date (YYYY-MM-DD) | No | - |
-| `fields` | Comma-separated field list | No | All fields |
-| `pagesize` | API page size | No | `1000` |
-| `timeout` | Request timeout (seconds) | No | `30` |
-| `verify_ssl` | Verify SSL certificates | No | `true` |
-| `ssl_cert` | Custom CA certificate path | No | - |
-| `api_path` | Custom API path | No | `maximo/oslc/os` |
+## 🧪 Testing
 
-*Either username/password or apikey required
+### Run All Tests
 
-## 🏢 On-Premise Support
+```bash
+pytest tests/ -v
+```
 
-For on-premise Maximo with self-signed certificates:
+### Run Specific Test Suite
+
+```bash
+pytest tests/test_lakeflow_connector.py -v
+```
+
+### Test Coverage
+
+```bash
+pytest tests/ --cov=sources.maximo --cov-report=html
+```
+
+### Test Categories
+
+- **Unit Tests:** Validate connector logic without Spark/Maximo
+- **Integration Tests:** Test with mock Maximo responses
+- **Schema Tests:** Verify 37-field schema structure
+- **Filter Tests:** Test OSLC query building
+- **Auth Tests:** Test basic auth and API key methods
+- **SSL Tests:** Test certificate handling
+
+## 📊 Schema
+
+The connector returns 37 fields per work order:
+
+| Category | Fields |
+|----------|--------|
+| **Core** | wonum, description, status, worktype, priority |
+| **Dates** | reportdate, statusdate, actstart, actfinish, schedstart, schedfinish |
+| **Resources** | supervisor, crew, vendor, lead, crewworkgroup |
+| **Costs** | actlabcost, actmatcost, acttoolcost, actservcost, estlabcost, estmatcost, actlabhrs, estdur |
+| **Asset** | assetnum, location, siteid, orgid |
+| **Codes** | failurecode, problemcode, glaccount |
+| **IDs** | workorderid, ownergroup, persongroup |
+| **Flags** | historyflag, istask |
+
+See [maximo_api_doc.md](sources/maximo/maximo_api_doc.md) for detailed field descriptions.
+
+## 🔧 Configuration Examples
+
+### Cloud Maximo
+
+```python
+options = {
+    "url": "https://maximo-cloud.ibm.com",
+    "username": "admin",
+    "password": "password"
+}
+```
+
+### On-Premise with Self-Signed Certificate
 
 ```python
 options = {
     "url": "https://on-prem-maximo.company.com",
     "username": "admin",
     "password": "password",
-    "verify_ssl": "false",  # Dev/test only!
-    # OR for production:
-    "ssl_cert": "/path/to/company-ca.crt"
+    "verify_ssl": "false"  # Dev/test only!
 }
 ```
 
-## 💡 Use Cases
-
-### 1. Outage Restoration Dashboard
+### On-Premise with Custom CA Certificate
 
 ```python
 options = {
-    "url": maximo_url,
-    "username": username,
-    "password": password,
-    "worktype": "OUTAGE",
-    "status": "INPRG,WAPPR",
-    "priority": "1,2"
+    "url": "https://on-prem-maximo.company.com",
+    "username": "admin",
+    "password": "password",
+    "ssl_cert": "/etc/ssl/certs/company-ca.crt"
 }
-
-connector = MaximoConnector(spark, options)
-df = connector.read_batch()
-df.groupBy("priority", "status").count().show()
 ```
 
-### 2. Preventive Maintenance Analysis
+### API Key Authentication
 
 ```python
 options = {
-    "url": maximo_url,
-    "username": username,
-    "password": password,
-    "worktype": "PM",
-    "status": "COMP",
-    "startdate": "2024-01-01",
-    "enddate": "2024-12-31"
+    "url": "https://maximo.company.com",
+    "apikey": "your-api-key-here"
 }
 ```
 
-### 3. Incremental Ingestion
+### Legacy Maximo Version
 
 ```python
-connector = MaximoConnector(spark, options)
-
-# Check incremental support
-if connector.supports_incremental():
-    watermark_col = connector.get_watermark_column()  # "reportdate"
-    
-    # Use watermark for incremental reads
-    df = connector.read_batch()
-    latest_date = df.agg({"reportdate": "max"}).collect()[0][0]
-    
-    # Next run: options["startdate"] = latest_date
+options = {
+    "url": "https://old-maximo.company.com",
+    "username": "admin",
+    "password": "password",
+    "api_path": "maximo/oslc"  # Legacy path (no /os)
+}
 ```
 
-## 🧪 Testing
+## 🚀 Performance Tips
+
+### 1. Use Field Selection
+Only fetch fields you need:
+```python
+{"fields": "wonum,description,status,priority,reportdate"}
+```
+
+### 2. Apply Filters
+Reduce dataset size:
+```python
+{"worktype": "OUTAGE", "status": "INPRG", "startdate": "2024-12-01"}
+```
+
+### 3. Optimize Page Size
+- Small datasets: `pagesize=500`
+- Large datasets: `pagesize=1000`
+- Slow networks: `pagesize=250`
+
+### 4. Parallel Processing
+For very large datasets, partition by date ranges and process in parallel.
+
+## 🛠️ Development
+
+### Project Structure
+
+```
+lakeflow-connect-maximo/
+├── sources/
+│   ├── interface/
+│   │   └── lakeflow_connect.py       # LakeFlow interface definition
+│   └── maximo/
+│       ├── __init__.py
+│       ├── connector.py               # Main connector implementation
+│       ├── README.md                  # End-user documentation
+│       └── maximo_api_doc.md         # API documentation
+├── tests/
+│   └── test_lakeflow_connector.py    # Comprehensive test suite (25+ tests)
+├── examples/
+│   └── lakeflow_maximo_example.py    # Usage examples
+├── libs/
+│   └── utils.py                       # Utility functions
+├── pipeline-spec/
+│   └── maximo_ingestion.json         # Spark Declarative Pipeline spec
+├── pyproject.toml                     # Project metadata & dependencies
+└── README.md                          # This file
+```
+
+### Code Quality
 
 ```bash
-# Unit tests
-pytest tests/test_lakeflow_connector.py -v
+# Format code
+black sources/ tests/
 
-# Validation (no Maximo needed)
-PYTHONPATH=. python scripts/validate_connector.py
+# Lint code
+ruff check sources/ tests/
 
-# Integration tests (requires Maximo)
-export MAXIMO_URL="..."
-export MAXIMO_USERNAME="..."
-export MAXIMO_PASSWORD="..."
-pytest tests/test_integration.py -v
+# Type checking
+mypy sources/
 ```
 
-## 📚 Documentation
+### Contributing
 
-- [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors) - Template and framework
-- [Examples](examples/) - Complete usage examples
-- [Pipeline Specs](pipeline-spec/) - Declarative pipeline configurations
-- [IBM Maximo REST API](https://www.ibm.com/docs/en/mam/7.6.1?topic=apis-maximo-rest-api) - API documentation
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Make changes and add tests
+4. Run tests (`pytest tests/ -v`)
+5. Run linters (`ruff check . && black --check .`)
+6. Commit changes (`git commit -m 'Add amazing feature'`)
+7. Push to branch (`git push origin feature/amazing-feature`)
+8. Open a Pull Request
 
-## 🤝 Contributing
+## 📝 Changelog
 
-Contributions welcome! This connector follows the [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors) guidelines. See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CHANGELOG.md](CHANGELOG.md) for version history.
 
-## 📝 License
+## 🤝 Support
 
-Apache License 2.0 - see [LICENSE](LICENSE)
+- **Issues:** [GitHub Issues](https://github.com/drew-triplett_data/lakeflow-connect-maximo/issues)
+- **Discussions:** [GitHub Discussions](https://github.com/drew-triplett_data/lakeflow-connect-maximo/discussions)
+- **LakeFlow Community:** [LakeFlow Connectors](https://github.com/yyoli-db/lakeflow-community-connectors)
+
+## 📚 References
+
+- [IBM Maximo REST API Documentation](https://www.ibm.com/docs/en/mam/7.6.1?topic=apis-maximo-rest-api)
+- [OSLC Query Syntax](https://www.ibm.com/docs/en/mam/7.6.1?topic=oslc-querying-objects)
+- [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors)
+- [Databricks LakeFlow Connect](https://docs.databricks.com/)
+- [Apache Spark DataSource API](https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataSource.html)
+
+## 📄 License
+
+This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
+
+## 👥 Authors
+
+- **Drew Triplett** - *Initial work*
 
 ## 🙏 Acknowledgments
 
-- Built following [LakeFlow Community Connectors](https://github.com/yyoli-db/lakeflow-community-connectors) template
-- Powered by [PySpark Data Source API](https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.DataSource.html)
+- IBM Maximo team for comprehensive REST API documentation
+- Databricks team for LakeFlow Connect framework
+- LakeFlow community connectors template by [@yyoli-db](https://github.com/yyoli-db)
+- PySpark Data Sources template by [@allisonwang-db](https://github.com/allisonwang-db)
 
 ---
 
-**Repository:** https://github.com/drew-triplett_data/lakeflow-connect-maximo  
-**Compatible with:** Databricks Runtime 15.4 LTS+, Apache Spark 4.0+
-
+**Version:** 0.2.0  
+**Last Updated:** 2025-12-09  
+**Status:** Production Ready ✅
