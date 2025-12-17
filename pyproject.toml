@@ -1,65 +1,48 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "lakeflow-connect-maximo"
 version = "0.3.0"
-description = "IBM Maximo connector for Databricks LakeFlow Connect - supports ALL Maximo modules"
-authors = [
-    {name = "Drew Triplett"}
-]
+description = "IBM Maximo connector for Lakeflow Community Connectors"
 readme = "README.md"
-requires-python = ">=3.9,<3.13"
+requires-python = ">=3.9"
 license = {text = "Apache-2.0"}
-keywords = ["databricks", "lakeflow", "maximo", "ibm", "utility", "workorder", "asset", "connector", "spark", "dynamic-schema"]
+authors = [
+    {name = "Drew Triplett", email = "drew.triplett@databricks.com"}
+]
+keywords = ["databricks", "lakeflow", "maximo", "connector", "ibm"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
 dependencies = [
-    "pyspark>=4.0.0",
+    "pyspark>=3.5.0",
     "requests>=2.31.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=7.4.0",
-]
-
-docs = [
-    "mkdocs>=1.5.0",
-    "mkdocs-material>=9.0.0",
-    "pymdown-extensions>=10.0",
-]
-
-all = [
-    "pytest>=7.4.0",
-    "mkdocs>=1.5.0",
-    "mkdocs-material>=9.0.0",
-    "pymdown-extensions>=10.0",
+    "pytest-cov>=4.1.0",
 ]
 
 [project.urls]
-Homepage = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
-Documentation = "https://drew-triplett_data.github.io/lakeflow-connect-maximo"
-Repository = "https://github.com/drew-triplett_data/lakeflow-connect-maximo"
-"LakeFlow Community" = "https://github.com/yyoli-db/lakeflow-community-connectors"
+Homepage = "https://github.com/databrickslabs/lakeflow-community-connectors"
+Repository = "https://github.com/databrickslabs/lakeflow-community-connectors"
+Documentation = "https://github.com/databrickslabs/lakeflow-community-connectors/tree/master/sources/maximo"
 
-[build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["sources*", "libs*"]
+[tool.setuptools]
+packages = ["sources.maximo", "sources.interface"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-
+testpaths = ["sources/maximo/test"]
+python_files = "test_*.py"
+python_functions = "test_*"

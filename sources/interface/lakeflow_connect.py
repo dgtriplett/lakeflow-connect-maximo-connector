@@ -1,133 +1,83 @@
-"""
-LakeFlow Connect Interface for Source Connectors.
-
-This interface defines the contract that all source connectors must implement
-to work with the LakeFlow Connect framework and Spark Declarative Pipeline.
-"""
-
-from abc import ABC, abstractmethod
-from typing import Dict, Any, List, Optional
-from pyspark.sql import DataFrame
-from pyspark.sql.types import StructType
+from pyspark.sql.types import *
+from datetime import datetime
+from typing import Iterator, Any
 
 
-class LakeflowConnectSource(ABC):
-    """
-    Base interface for LakeFlow Connect source connectors.
-    
-    All source connectors must implement this interface to be compatible
-    with the LakeFlow Connect framework.
-    """
-    
-    def __init__(self, spark, options: Dict[str, Any]):
+# This is the class each source connector needs to implement.
+# !! DO NOT CHANGE THE CLASS NAME OR CREATE AN SUBCLASS OF THIS CLASS !! Please directly implement the methods below.
+class LakeflowConnect:
+    def __init__(self, options: dict[str, str]) -> None:
         """
-        Initialize the source connector.
-        
+        Initialize the source connector with parameters needed to connect to the source.
         Args:
-            spark: SparkSession instance
-            options: Configuration options for the connector
+            options: A dictionary of parameters like authentication tokens, table names, and other configurations.
         """
-        self.spark = spark
-        self.options = options
-    
-    @abstractmethod
-    def name(self) -> str:
-        """
-        Return the name identifier for this source.
-        
-        Returns:
-            String identifier for the source (e.g., "maximo", "salesforce")
-        """
-        pass
-    
-    @abstractmethod
-    def validate_options(self) -> None:
-        """
-        Validate that all required options are provided.
-        
-        Raises:
-            ValueError: If required options are missing or invalid
-        """
-        pass
-    
-    @abstractmethod
-    def get_schema(self) -> StructType:
-        """
-        Return the schema for the source data.
-        
-        Returns:
-            StructType representing the data schema
-        """
-        pass
-    
-    @abstractmethod
-    def read_batch(self, table_options: Optional[Dict[str, Any]] = None) -> DataFrame:
-        """
-        Read data in batch mode.
-        
-        Args:
-            table_options: Optional table-specific options (filters, etc.)
-        
-        Returns:
-            DataFrame containing the source data
-        """
-        pass
-    
-    def read_stream(self, table_options: Optional[Dict[str, Any]] = None) -> Optional[DataFrame]:
-        """
-        Read data in streaming mode (optional).
-        
-        Args:
-            table_options: Optional table-specific options
-        
-        Returns:
-            Streaming DataFrame or None if streaming is not supported
-        """
-        return None
-    
-    def read_table_metadata(self, table_options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """
-        Return metadata about the table/data being read.
-        
-        Args:
-            table_options: Optional table-specific options
-        
-        Returns:
-            Dictionary with ingestion_type, primary_keys, cursor_field
-        """
-        return {
-            "ingestion_type": "full",
-            "primary_keys": [],
-            "cursor_field": None
-        }
-    
-    def get_metadata(self) -> Dict[str, Any]:
-        """
-        Return metadata about the source and current configuration.
-        
-        Returns:
-            Dictionary containing metadata
-        """
-        return {
-            "source_name": self.name(),
-            "options": self.options,
-        }
-    
-    def supports_incremental(self) -> bool:
-        """
-        Check if the source supports incremental reads.
-        
-        Returns:
-            True if incremental reads are supported
-        """
-        return False
-    
-    def get_watermark_column(self) -> Optional[str]:
-        """
-        Get the column to use for watermarking in streaming/incremental reads.
-        
-        Returns:
-            Column name or None if not applicable
-        """
-        return None
 
+    def list_tables(self) -> list[str]:
+        """
+        List names of all the tables supported by the source connector.
+        The list could either be a static list or retrieved from the source via API.
+        Returns:
+            A list of table names.
+        """
+
+    def get_table_schema(
+        self, table_name: str, table_options: dict[str, str]
+    ) -> StructType:
+        """
+        Fetch the schema of a table.
+        Args:
+            table_name: The name of the table to fetch the schema for.
+            table_options: A dictionary of options for accessing the table. For example, the source API may require extra parameters needed to fetch the schema.
+                           If there are no additional options required, you can ignore this parameter, and no options will be provided during execution.
+                           # Only add parameters to table_options if they are essential for accessing or retrieving the data (such as specifying table namespaces).
+                           # Do not include options like filters for row or column selection here; those features may be supported in the future.
+        Returns:
+            A StructType object representing the schema of the table.
+        """
+
+    def read_table_metadata(
+        self, table_name: str, table_options: dict[str, str]
+    ) -> dict:
+        """
+        Fetch the metadata of a table.
+        Args:
+            table_name: The name of the table to fetch the metadata for.
+            table_options: A dictionary of options for accessing the table. For example, the source API may require extra parameters needed to fetch the metadata.
+                           If there are no additional options required, you can ignore this parameter, and no options will be provided during execution.
+                           # Only add parameters to table_options if they are essential for accessing or retrieving the data (such as specifying table namespaces).
+                           # Do not include options like filters for row or column selection here; those features may be supported in the future.
+        Returns:
+            A dictionary containing the metadata of the table. It should include the following keys:
+                - primary_keys: List of string names of the primary key columns of the table.
+                - cursor_field: The name of the field to use as a cursor for incremental loading.
+                - ingestion_type: The type of ingestion to use for the table. It should be one of the following values:
+                    - "snapshot": For snapshot loading.
+                    - "cdc": capture incremental changes
+                    - "append": incremental append
+        """
+
+    def read_table(
+        self, table_name: str, start_offset: dict, table_options: dict[str, str]
+    ) -> (Iterator[dict], dict):
+        """
+        Read the records of a table and return an iterator of records and an offset.
+        The read starts from the provided start_offset.
+        Records returned in the iterator will be one batch of records marked by the offset as its end_offset.
+        The read_table function could be called multiple times to read the entire table in multiple batches and
+        it stops when the same offset is returned again.
+        If the table cannot be incrementally read, the offset can be None if we want to read the entire table in one batch.
+        We could still return some fake offsets (cannot checkpointing) to split the table into multiple batches.
+        Args:
+            table_name: The name of the table to read.
+            start_offset: The offset to start reading from.
+            table_options: A dictionary of options for accessing the table. For example, the source API may require extra parameters needed to read the table.
+                           If there are no additional options required, you can ignore this parameter, and no options will be provided during execution.
+                           # Only add parameters to table_options if they are essential for accessing or retrieving the data (such as specifying table namespaces).
+                           # Do not include options like filters for row or column selection here; those features may be supported in the future.
+        Returns:
+            An iterator of records in JSON format and an offset.
+            DO NOT convert the JSON based on the schema in `get_table_schema` in `read_table`.
+            records: An iterator of records in JSON format.
+            offset: An offset in dict.
+        """
